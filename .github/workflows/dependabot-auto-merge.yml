@@ -40,3 +40,13 @@ jobs:
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The review gate exempts a Dependabot PR only when wcpos-project-bot has approved its head.
+      # A token failure above is tolerated so auto-merge is still armed, but it must not be silent:
+      # in wcpos/updates-server the app was never installed, the approval was skipped on every bump
+      # and 13 alerts sat red for five weeks (2026-10-21 → 11-30) with nothing pointing at the cause.
+      - name: Fail when the project bot could not approve
+        if: steps.metadata.outputs.update-type != 'version-update:semver-major' && steps.app-token.outcome != 'success'
+        run: |
+          echo "::error::wcpos-project-bot could not mint a token for $GITHUB_REPOSITORY — install the GitHub App on this repository (or check PROJECT_BOT_APP_ID / PROJECT_BOT_PRIVATE_KEY). Auto-merge is armed, but the review gate's Dependabot exemption needs the bot's approval, so this PR stays red until a member posts '@codex review'."
+          exit 1
