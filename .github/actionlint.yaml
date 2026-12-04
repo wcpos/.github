@@ -1,0 +1,6 @@
+# actionlint 1.7.12 does not know GitHub's documented job.workflow_* properties; this goes when a
+# release carries rhysd/actionlint#707.
+paths:
+  .github/workflows/review-gate.yml:
+    ignore:
+      - 'property "workflow_sha" is not defined'

@@ -1,0 +1,119 @@
+# Runs a terminal extension's Pro provider conformance suite under wp-env, with Pro (which vendors
+# Free) checked out from `main` as a sibling plugin. Called by the terminal extension repositories
+# and terminal-extension-template. Callers pin this file by commit SHA with a version comment; see
+# README.md "Calling a shared workflow".
+name: Extension conformance
+
+on:
+  workflow_call:
+    inputs:
+      slug:
+        description: Plugin directory name; empty means the repository name
+        type: string
+        default: ''
+      php-versions:
+        description: JSON array of PHP versions to test
+        type: string
+        default: '["7.4", "8.3"]'
+      phpunit-config:
+        description: PHPUnit config file, relative to the extension
+        type: string
+        default: phpunit.conformance.xml.dist
+      phpunit-filter:
+        description: PHPUnit --filter value; empty runs every test in the config
+        type: string
+        default: ''
+      phpunit-binary:
+        description: PHPUnit binary, relative to the extension
+        type: string
+        default: vendor/bin/phpunit
+      composer-no-dev:
+        description: Install the extension's Composer dependencies with --no-dev
+        type: boolean
+        default: false
+    secrets:
+      WCPOS_BOT_PRIVATE_KEY:
+        required: true
+
+jobs:
+  conformance:
+    name: Conformance PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ${{ fromJSON(inputs.php-versions) }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.slug || github.event.repository.name }}
+    env:
+      SLUG: ${{ inputs.slug || github.event.repository.name }}
+    steps:
+      - name: Checkout extension
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ${{ inputs.slug || github.event.repository.name }}
+          persist-credentials: false
+
+      # The wcpos-bot App mints a token scoped to contents:read on the private Pro repo.
+      # Fork PRs get no secrets and stop here by design.
+      - name: Read-only Pro token
+        id: pro-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          # Client ID of the wcpos-bot GitHub App. Public value (GET /apps/wcpos-bot),
+          # not a secret — only the private key below is.
+          client-id: Iv23liQNYIQPj8Hs1P4I
+          private-key: ${{ secrets.WCPOS_BOT_PRIVATE_KEY }}
+          owner: wcpos
+          repositories: woocommerce-pos-pro
+          permission-contents: read
+
+      - name: Checkout Pro main as sibling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: wcpos/woocommerce-pos-pro
+          ref: main
+          path: woocommerce-pos-pro
+          token: ${{ steps.pro-token.outputs.token }}
+          persist-credentials: false
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@bf6b4fbd49ca58e4608c9c89fba0b8d90bd2a39f # v2.35.5
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+
+      - name: Install dependencies
+        env:
+          # Not COMPOSER_NO_DEV: Composer reads that name itself and treats 'false' as set.
+          NO_DEV_INPUT: ${{ inputs.composer-no-dev }}
+        run: |
+          no_dev=()
+          if [ "$NO_DEV_INPUT" = 'true' ]; then no_dev=(--no-dev); fi
+          composer install "${no_dev[@]}" --no-interaction --prefer-dist --no-progress
+          composer install --working-dir=../woocommerce-pos-pro --no-interaction --prefer-dist --no-progress
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Start WordPress test environment
+        env:
+          MATRIX_PHP: ${{ matrix.php }}
+        run: |
+          npm i -g @wordpress/env
+          printf '{"phpVersion":"%s"}\n' "$MATRIX_PHP" > .wp-env.override.json
+          wp-env start
+
+      - name: Conformance suite
+        env:
+          PHPUNIT_CONFIG: ${{ inputs.phpunit-config }}
+          PHPUNIT_FILTER: ${{ inputs.phpunit-filter }}
+          PHPUNIT_BINARY: ${{ inputs.phpunit-binary }}
+        run: |
+          args=(-c "$PHPUNIT_CONFIG")
+          if [ -n "$PHPUNIT_FILTER" ]; then args+=(--filter "$PHPUNIT_FILTER"); fi
+          wp-env run --env-cwd="wp-content/plugins/$SLUG" tests-cli -- "$PHPUNIT_BINARY" "${args[@]}"
