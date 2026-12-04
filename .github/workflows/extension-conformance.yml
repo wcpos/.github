@@ -87,10 +87,11 @@ jobs:
 
       - name: Install dependencies
         env:
-          COMPOSER_NO_DEV: ${{ inputs.composer-no-dev }}
+          # Not COMPOSER_NO_DEV: Composer reads that name itself and treats 'false' as set.
+          NO_DEV_INPUT: ${{ inputs.composer-no-dev }}
         run: |
           no_dev=()
-          if [ "$COMPOSER_NO_DEV" = 'true' ]; then no_dev=(--no-dev); fi
+          if [ "$NO_DEV_INPUT" = 'true' ]; then no_dev=(--no-dev); fi
           composer install "${no_dev[@]}" --no-interaction --prefer-dist --no-progress
           composer install --working-dir=../woocommerce-pos-pro --no-interaction --prefer-dist --no-progress
 
@@ -101,10 +102,10 @@ jobs:
 
       - name: Start WordPress test environment
         env:
-          PHP_VERSION: ${{ matrix.php }}
+          MATRIX_PHP: ${{ matrix.php }}
         run: |
           npm i -g @wordpress/env
-          printf '{"phpVersion":"%s"}\n' "$PHP_VERSION" > .wp-env.override.json
+          printf '{"phpVersion":"%s"}\n' "$MATRIX_PHP" > .wp-env.override.json
           wp-env start
 
       - name: Conformance suite
