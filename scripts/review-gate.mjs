@@ -11,11 +11,12 @@ const severity = /\bP[0-3]\b|\b(critical|major|minor|blocker|severity)\b|outside
 // A bot that concedes inside the thread repeats the severity word ("Confirmed the P1 is resolved",
 // "I shouldn't have framed it as a blocker"; monorepo 2026-11-07 and 2026-11-24) and read as a new
 // finding, so the author had to acknowledge the bot's own climb-down. A bot comment is a concession
-// when it carries that vocabulary and does not push back ("not yet fixed", "must be addressed",
-// "still stands"); `fixed-width` is a word, not a verdict. Residual: a technical "is resolved before …"
-// after a human reply reads as a concession.
-const concession = /\b(?:resolved|fixed|addressed)\b(?!-)|\bno longer\b|\bnot a blocker\b|\bshouldn'?t have\b|\bwithdraw|\bretract|\byou(?:'re| are) (?:right|correct)\b|\bmy mistake\b|\bstands? corrected\b|\bfalse positive\b|\bthanks?\b|\bthank you\b|\blooks good\b|\bLGTM\b/i;
-const pushback = /\b(?:still|must|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|are not|aren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|un(?:resolved|fixed|addressed))\b|\*\*not\*\*/i;
+// when it carries that vocabulary and does not push back ("not yet …", "must be addressed", "still
+// stands", "…, but P1: …"); politeness ("thanks", "looks good") is not a concession, and `fixed-width`
+// is a word, not a verdict. Residual: a technical "is resolved before …" after a human reply reads as
+// a concession.
+const concession = /\b(?:resolved|fixed|addressed)\b(?!-)|\bnot a blocker\b|\bshouldn'?t have\b|\bwithdraw|\bretract|\byou(?:'re| are) (?:right|correct)\b|\bmy mistake\b|\bstands? corrected\b|\bfalse positive\b/i;
+const pushback = /\b(?:but|however|still|must|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|are not|aren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|un(?:resolved|fixed|addressed))\b|\*\*not\*\*/i;
 const concedes = body => concession.test(body) && !pushback.test(body);
 
 // Automation PRs whose shape the consuming repo's Merge Gate already validates get no Codex

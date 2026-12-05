@@ -416,6 +416,11 @@ test('a bot concession after a human reply does not reopen the thread', () => {
     [[opening, owner('Fixed'), bot('Still P1: the guard no longer handles null.')], 'FAIL'],
     [[opening, owner('Fixed'), bot('I do not withdraw the P1.')], 'FAIL'],
     [[opening, owner('Fixed'), bot('P1: the fixed-width buffer overflows.')], 'FAIL'],
+    // politeness and a dropped behaviour are not concessions (Codex on wcpos/.github#29)
+    [[opening, owner('Fixed'), bot('Thanks for the update, but P1: passing null crashes the handler.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('P1: the guard no longer handles null, so requests crash.')], 'FAIL'],
+    [[opening, owner('Renamed'), bot("You're right about the rename, but P1: the null path still crashes.")], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Confirmed the P1 is resolved, thanks for the quick fix.')], 'PASS'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict, comments.at(-1).body);
 });
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {
