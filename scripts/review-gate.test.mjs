@@ -421,6 +421,11 @@ test('a bot concession after a human reply does not reopen the thread', () => {
     [[opening, owner('Fixed'), bot('P1: the guard no longer handles null, so requests crash.')], 'FAIL'],
     [[opening, owner('Renamed'), bot("You're right about the rename, but P1: the null path still crashes.")], 'FAIL'],
     [[opening, owner('Fixed'), bot('Confirmed the P1 is resolved, thanks for the quick fix.')], 'PASS'],
+    // past-tense and "never" negations, and a negation a word or two away (Codex, round 2)
+    [[opening, owner('Fixed'), bot('The P1 was not fixed by this change.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('The P1 has never been addressed.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('The P1 is not fully resolved.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Not a blocker any more: resolved by the rename.')], 'PASS'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict, comments.at(-1).body);
 });
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {
