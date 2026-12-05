@@ -433,6 +433,9 @@ test('a bot concession after a human reply does not reopen the thread', () => {
     // a prospective request is a finding (Codex, round 4)
     [[opening, owner('Fixed'), bot('P1: this should be fixed before merge.')], 'FAIL'],
     [[opening, owner('Fixed'), bot('The P1 will be resolved once you add the missing null guard.')], 'FAIL'],
+    // judged per sentence (round 5): a concession beside a new finding is a finding; a closing remark is not a request
+    [[opening, owner('Fixed'), bot('The P1 is resolved.\n\nP2: Passing null to the new handler crashes the request.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Confirmed the P1 is fixed. I will close this thread.')], 'PASS'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict, comments.at(-1).body);
 });
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {
