@@ -426,6 +426,10 @@ test('a bot concession after a human reply does not reopen the thread', () => {
     [[opening, owner('Fixed'), bot('The P1 has never been addressed.')], 'FAIL'],
     [[opening, owner('Fixed'), bot('The P1 is not fully resolved.')], 'FAIL'],
     [[opening, owner('Fixed'), bot('Not a blocker any more: resolved by the rename.')], 'PASS'],
+    // CodeRabbit on wcpos/.github#29: a bare negation, and two concessions that must stay concessions
+    [[opening, owner('Fixed'), bot('P1: not resolved.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('P1: This was not a blocker and is now fixed.')], 'PASS'],
+    [[opening, owner('Fixed'), bot('The P1 is resolved: this input can never reach the handler.')], 'PASS'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict, comments.at(-1).body);
 });
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {

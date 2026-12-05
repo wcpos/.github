@@ -16,7 +16,7 @@ const severity = /\bP[0-3]\b|\b(critical|major|minor|blocker|severity)\b|outside
 // is a word, not a verdict. Residual: a technical "is resolved before …" after a human reply reads as
 // a concession.
 const concession = /\b(?:resolved|fixed|addressed)\b(?!-)|\bnot a blocker\b|\bshouldn'?t have\b|\bwithdraw|\bretract|\byou(?:'re| are) (?:right|correct)\b|\bmy mistake\b|\bstands? corrected\b|\bfalse positive\b/i;
-const pushback = /\b(?:but|however|still|must|never|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|was not|wasn'?t|are not|aren'?t|were not|weren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|un(?:resolved|fixed|addressed))\b|\bnot\b(?! a blocker)(?:\s+\S+){0,2}\s+(?:fixed|resolved|addressed)\b|\*\*not\*\*/i;
+const pushback = /\b(?:but|however|still|must|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|was not\b(?! a blocker)|wasn'?t\b(?! a blocker)|are not|aren'?t|were not|weren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|never\s+(?:been\s+)?(?:fixed|resolved|addressed)|un(?:resolved|fixed|addressed))\b|\bnot\b(?! a blocker)(?:\s+\S+){0,2}\s+(?:fixed|resolved|addressed)\b|\*\*not\*\*/i;
 const concedes = body => concession.test(body) && !pushback.test(body);
 
 // Automation PRs whose shape the consuming repo's Merge Gate already validates get no Codex
