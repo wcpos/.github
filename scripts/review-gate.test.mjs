@@ -393,6 +393,51 @@ test('every reviewer thread needs another author; author threads and bot thanks 
     [[comment('coderabbitai'), comment('owner'), comment('coderabbitai', 'P1 new issue')], 'FAIL'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict);
 });
+test('a bot concession after a human reply does not reopen the thread', () => {
+  const comment = (login, body) => ({ author: { login }, body, createdAt: pass.submittedAt });
+  const bot = body => comment('coderabbitai', body), owner = body => comment('owner', body);
+  const opening = bot('P1 potential issue'), confirmed = bot('Confirmed the P1 is resolved.');
+  for (const [comments, verdict] of [
+    [[opening, owner('Fixed in abc123'), confirmed], 'PASS'],
+    [[opening, owner('This is by design'), bot("You're right, I shouldn't have framed it as a blocker.")], 'PASS'],
+    [[opening, owner('Fixed'), bot('Still a P1: the null path is not handled.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('The P1 is not resolved, the guard is missing.')], 'FAIL'],
+    [[opening, confirmed], 'FAIL'],
+    [[opening, owner('Fixed'), confirmed, bot('P1 new issue in the same file')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Confirmed: this is not a blocker.')], 'PASS'],
+    [[opening, owner('By design'), bot('You are correct; I stand corrected on the P1.')], 'PASS'],
+    // a concession word inside a push-back is still a finding
+    [[opening, owner('Fixed'), bot('This P1 must be addressed before merge.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('P1: this still needs to be fixed.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('The P1 has not been resolved.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('The P1 is **not** fixed.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Thanks for the update, but the P1 still stands.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Looks good overall, but one major issue remains.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Still P1: the guard no longer handles null.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('I do not withdraw the P1.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('P1: the fixed-width buffer overflows.')], 'FAIL'],
+    // politeness and a dropped behaviour are not concessions (Codex on wcpos/.github#29)
+    [[opening, owner('Fixed'), bot('Thanks for the update, but P1: passing null crashes the handler.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('P1: the guard no longer handles null, so requests crash.')], 'FAIL'],
+    [[opening, owner('Renamed'), bot("You're right about the rename, but P1: the null path still crashes.")], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Confirmed the P1 is resolved, thanks for the quick fix.')], 'PASS'],
+    // past-tense and "never" negations, and a negation a word or two away (Codex, round 2)
+    [[opening, owner('Fixed'), bot('The P1 was not fixed by this change.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('The P1 has never been addressed.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('The P1 is not fully resolved.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Not a blocker any more: resolved by the rename.')], 'PASS'],
+    // CodeRabbit on wcpos/.github#29: a bare negation, and two concessions that must stay concessions
+    [[opening, owner('Fixed'), bot('P1: not resolved.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('P1: This was not a blocker and is now fixed.')], 'PASS'],
+    [[opening, owner('Fixed'), bot('The P1 is resolved: this input can never reach the handler.')], 'PASS'],
+    // a prospective request is a finding (Codex, round 4)
+    [[opening, owner('Fixed'), bot('P1: this should be fixed before merge.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('The P1 will be resolved once you add the missing null guard.')], 'FAIL'],
+    // judged per sentence (round 5): a concession beside a new finding is a finding; a closing remark is not a request
+    [[opening, owner('Fixed'), bot('The P1 is resolved.\n\nP2: Passing null to the new handler crashes the request.')], 'FAIL'],
+    [[opening, owner('Fixed'), bot('Confirmed the P1 is fixed. I will close this thread.')], 'PASS'],
+  ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict, comments.at(-1).body);
+});
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {
   test(`${__typename} invalidates earlier reviews, requests, receipts and completed/running states`, () => {
     const changed = { ...ready, timeline: [{ __typename, createdAt: '2026-10-17T13:00:00Z' }] };

@@ -8,6 +8,21 @@ const bot = c => c.author?.__typename === 'Bot' || /\[bot\]$/.test(c.author?.log
 const human = c => !!c.author && !bot(c);
 const stamp = c => Date.parse(c.submittedAt || c.createdAt);
 const severity = /\bP[0-3]\b|\b(critical|major|minor|blocker|severity)\b|outside diff range|potential issue/i;
+// A bot that concedes inside the thread repeats the severity word ("Confirmed the P1 is resolved",
+// "I shouldn't have framed it as a blocker"; monorepo 2026-11-07 and 2026-11-24) and read as a new
+// finding, so the author had to acknowledge the bot's own climb-down. A bot comment is a concession
+// when it carries that vocabulary and does not push back ("not yet …", "must be addressed", "still
+// stands", "…, but P1: …", "should be fixed", "will be resolved once you …"); politeness ("thanks",
+// "looks good") is not a concession, and `fixed-width` is a word, not a verdict. Accepted: a technical
+// "is resolved before …" after a human reply reads as a concession, and a concession with a contrast
+// ("fixed, but by another route") asks for one more human reply — the cheap direction.
+const concession = /\b(?:resolved|fixed|addressed)\b(?!-)|\bnot a blocker\b|\bshouldn'?t have\b|\bwithdraw|\bretract|\byou(?:'re| are) (?:right|correct)\b|\bmy mistake\b|\bstands? corrected\b|\bfalse positive\b/i;
+const pushback = /\b(?:but|however|still|must|should|will|would|ought to|please|once you|before (?:the )?merge|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|was not\b(?! a blocker)|wasn'?t\b(?! a blocker)|are not|aren'?t|were not|weren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|never\s+(?:been\s+)?(?:fixed|resolved|addressed)|un(?:resolved|fixed|addressed))\b|\bnot\b(?! a blocker)(?:\s+\S+){0,2}\s+(?:fixed|resolved|addressed)\b|\*\*not\*\*/i;
+// Judged per sentence: a reply that concedes one finding and raises another ("The P1 is resolved.
+// P2: passing null crashes the handler.") is a finding, and a closing remark after the concession
+// ("I will close this thread.") is not read as a request.
+const sentences = body => body.split(/\n+|(?<=[.!?])\s+/).filter(x => severity.test(x));
+const concedes = body => sentences(body).length > 0 && sentences(body).every(x => concession.test(x) && !pushback.test(x));
 
 // Automation PRs whose shape the consuming repo's Merge Gate already validates get no Codex
 // requirement: Codex refuses bot-authored `@codex review`, and nobody is asked to post one on a
@@ -59,7 +74,7 @@ export function evaluate(pr) {
       // The finding is the bot's first comment or its last comment that still carries a
       // severity marker; a bot acknowledgement after a human reply ("@you Thanks for the
       // fix", "You are correct") is not a new finding and must not re-open the question.
-      const findings = cs.map((c, i) => (login(c) === author && (i === 0 || (bot(cs[0]) && severity.test(c.body || ''))) ? i : -1)).filter(i => i >= 0);
+      const findings = cs.map((c, i) => (login(c) === author && (i === 0 || (bot(cs[0]) && severity.test(c.body || '') && !concedes(c.body))) ? i : -1)).filter(i => i >= 0);
       const lastFinding = findings.length ? findings[findings.length - 1] : 0;
       if (!cs.slice(lastFinding + 1).some(c => bot(cs[0]) ? human(c) : login(c) && login(c) !== author))
         reasons.push(`unanswered ${bot(cs[0]) ? 'bot ' : ''}thread: ${link}`);
