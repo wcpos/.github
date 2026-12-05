@@ -17,12 +17,12 @@ const severity = /\bP[0-3]\b|\b(critical|major|minor|blocker|severity)\b|outside
 // "is resolved before …" after a human reply reads as a concession, and a concession with a contrast
 // ("fixed, but by another route") asks for one more human reply — the cheap direction.
 const concession = /\b(?:resolved|fixed|addressed)\b(?!-)|\bnot a blocker\b|\bshouldn'?t have\b|\bwithdraw|\bretract|\byou(?:'re| are) (?:right|correct)\b|\bmy mistake\b|\bstands? corrected\b|\bfalse positive\b/i;
-const pushback = /\b(?:but|however|still|must|should|will|would|ought to|please|once you|before (?:the )?merge|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|was not\b(?! a blocker)|wasn'?t\b(?! a blocker)|are not|aren'?t|were not|weren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|never\s+(?:been\s+)?(?:fixed|resolved|addressed)|un(?:resolved|fixed|addressed))\b|\bnot\b(?! a blocker)(?:\s+\S+){0,2}\s+(?:fixed|resolved|addressed)\b|\*\*not\*\*/i;
-// Judged per sentence: a reply that concedes one finding and raises another ("The P1 is resolved.
-// P2: passing null crashes the handler.") is a finding, and a closing remark after the concession
-// ("I will close this thread.") is not read as a request.
-const sentences = body => body.split(/\n+|(?<=[.!?])\s+/).filter(x => severity.test(x));
-const concedes = body => sentences(body).length > 0 && sentences(body).every(x => concession.test(x) && !pushback.test(x));
+const pushback = /\b(?:but|however|still|must|should|would|ought to|please|once you|before (?:the )?merge|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|was not\b(?! a blocker)|wasn'?t\b(?! a blocker)|are not|aren'?t|were not|weren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|never\s+(?:been\s+)?(?:fixed|resolved|addressed)|un(?:resolved|fixed|addressed))\b|\bnot\b(?! a blocker)(?:\s+\S+){0,2}\s+(?:fixed|resolved|addressed)\b|\*\*not\*\*/i;
+// A comment concedes when every sentence that carries a severity marker concedes ("The P1 is
+// resolved. P2: passing null crashes the handler." is a finding) and no sentence anywhere pushes back
+// ("The P1 is fixed for authenticated requests. However, anonymous requests still crash." is a finding).
+const marked = body => body.split(/\n+|(?<=[.!?])\s+/).filter(x => severity.test(x));
+const concedes = body => marked(body).length > 0 && marked(body).every(x => concession.test(x)) && !pushback.test(body);
 
 // Automation PRs whose shape the consuming repo's Merge Gate already validates get no Codex
 // requirement: Codex refuses bot-authored `@codex review`, and nobody is asked to post one on a

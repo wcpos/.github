@@ -436,6 +436,7 @@ test('a bot concession after a human reply does not reopen the thread', () => {
     // judged per sentence (round 5): a concession beside a new finding is a finding; a closing remark is not a request
     [[opening, owner('Fixed'), bot('The P1 is resolved.\n\nP2: Passing null to the new handler crashes the request.')], 'FAIL'],
     [[opening, owner('Fixed'), bot('Confirmed the P1 is fixed. I will close this thread.')], 'PASS'],
+    [[opening, owner('Fixed'), bot('The P1 is fixed for authenticated requests. However, anonymous requests still crash.')], 'FAIL'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict, comments.at(-1).body);
 });
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {
