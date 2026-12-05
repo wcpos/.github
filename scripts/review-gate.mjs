@@ -12,11 +12,12 @@ const severity = /\bP[0-3]\b|\b(critical|major|minor|blocker|severity)\b|outside
 // "I shouldn't have framed it as a blocker"; monorepo 2026-11-07 and 2026-11-24) and read as a new
 // finding, so the author had to acknowledge the bot's own climb-down. A bot comment is a concession
 // when it carries that vocabulary and does not push back ("not yet …", "must be addressed", "still
-// stands", "…, but P1: …"); politeness ("thanks", "looks good") is not a concession, and `fixed-width`
-// is a word, not a verdict. Residual: a technical "is resolved before …" after a human reply reads as
-// a concession.
+// stands", "…, but P1: …", "should be fixed", "will be resolved once you …"); politeness ("thanks",
+// "looks good") is not a concession, and `fixed-width` is a word, not a verdict. Accepted: a technical
+// "is resolved before …" after a human reply reads as a concession, and a concession with a contrast
+// ("fixed, but by another route") asks for one more human reply — the cheap direction.
 const concession = /\b(?:resolved|fixed|addressed)\b(?!-)|\bnot a blocker\b|\bshouldn'?t have\b|\bwithdraw|\bretract|\byou(?:'re| are) (?:right|correct)\b|\bmy mistake\b|\bstands? corrected\b|\bfalse positive\b/i;
-const pushback = /\b(?:but|however|still|must|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|was not\b(?! a blocker)|wasn'?t\b(?! a blocker)|are not|aren'?t|were not|weren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|never\s+(?:been\s+)?(?:fixed|resolved|addressed)|un(?:resolved|fixed|addressed))\b|\bnot\b(?! a blocker)(?:\s+\S+){0,2}\s+(?:fixed|resolved|addressed)\b|\*\*not\*\*/i;
+const pushback = /\b(?:but|however|still|must|should|will|would|ought to|please|once you|before (?:the )?merge|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|was not\b(?! a blocker)|wasn'?t\b(?! a blocker)|are not|aren'?t|were not|weren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|never\s+(?:been\s+)?(?:fixed|resolved|addressed)|un(?:resolved|fixed|addressed))\b|\bnot\b(?! a blocker)(?:\s+\S+){0,2}\s+(?:fixed|resolved|addressed)\b|\*\*not\*\*/i;
 const concedes = body => concession.test(body) && !pushback.test(body);
 
 // Automation PRs whose shape the consuming repo's Merge Gate already validates get no Codex
