@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { test } from 'node:test';
-import { evaluate } from './review-gate.mjs';
+import { evaluate, prose } from './review-gate.mjs';
 
 const head = 'a'.repeat(40);
 const pr = {
@@ -409,7 +409,16 @@ test('a bot acknowledgement whose only severity word is in its quoted learnings 
     [[finding, human('Fixed.'), rabbit(fixture('coderabbit-ack-learnings-used')), rabbit(fixture('coderabbit-finding'))], 'FAIL'],
     [[codex(fixture('codex-finding')), human('Fixed.')], 'PASS'],
     [[codex(fixture('codex-finding')), human('Fixed.'), codex(fixture('codex-finding'))], 'FAIL'],
+    // A backtick run inside a code line neither opens nor closes a fence (wcpos/.github#31 review).
+    [[finding, human('Fixed.'), rabbit("```sh\nprintf '```'\n```\nP1 new issue\n```diff\n+fix\n```")], 'FAIL'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict);
+});
+test('fences close only on a matching line; an unclosed fence is kept', () => {
+  assert.equal(prose('a\n```\nminor\n```\nb'), 'a\nb');
+  assert.equal(prose('a\n~~~~\n```\nminor\n~~~~\nb'), 'a\nb');
+  assert.equal(prose('a\n````\nminor\n```\nP1'), 'a\n````\nminor\n```\nP1');
+  assert.equal(prose('a\n```\nminor ```\nP1'), 'a\n```\nminor ```\nP1');
+  assert.equal(prose('a\r\n```\r\nminor\r\n```\r\nb'), 'a\r\nb');
 });
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {
   test(`${__typename} invalidates earlier reviews, requests, receipts and completed/running states`, () => {
