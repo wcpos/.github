@@ -10,7 +10,8 @@ const stamp = c => Date.parse(c.submittedAt || c.createdAt);
 const severity = /\bP[0-3]\b|\b(critical|major|minor|blocker|severity)\b|outside diff range|potential issue/i;
 // The body without its fenced code blocks, parsed by line as CommonMark does: a fence closes only on
 // a line of the opening's character, at least as long, followed by whitespace alone. A fence that
-// never closes is kept, so a stray backtick run cannot hide the text after it.
+// never closes ends the stripping: it and everything after it are kept, so a malformed body can
+// block the gate but a stray backtick run can never hide the text after it.
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 export function prose(body) {
   const lines = (body || '').split('\n'), kept = [];
@@ -19,7 +20,8 @@ export function prose(body) {
     if (open && !(open[1][0] === '`' && lines[i].slice(open[0].length).includes('`'))) {
       const close = new RegExp(`^ {0,3}${open[1][0]}{${open[1].length},}\\s*$`);
       const end = lines.findIndex((line, j) => j > i && close.test(line));
-      if (end > 0) { i = end; continue; }
+      if (end < 0) return [...kept, ...lines.slice(i)].join('\n');
+      i = end; continue;
     }
     kept.push(lines[i]);
   }

@@ -417,6 +417,9 @@ test('fences close only on a matching line; an unclosed fence is kept', () => {
   assert.equal(prose('a\n```\nminor\n```\nb'), 'a\nb');
   assert.equal(prose('a\n~~~~\n```\nminor\n~~~~\nb'), 'a\nb');
   assert.equal(prose('a\n````\nminor\n```\nP1'), 'a\n````\nminor\n```\nP1');
+  // An unclosed opener keeps the rest of the body, closed blocks after it included (wcpos/.github#31 review).
+  assert.equal(prose('a\n````\n```\nP1 new issue\n```'), 'a\n````\n```\nP1 new issue\n```');
+  assert.equal(prose('```\nminor\n```\nb\n~~~\nP1'), 'b\n~~~\nP1');
   assert.equal(prose('a\n```\nminor ```\nP1'), 'a\n```\nminor ```\nP1');
   assert.equal(prose('a\r\n```\r\nminor\r\n```\r\nb'), 'a\r\nb');
 });
