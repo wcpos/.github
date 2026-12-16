@@ -393,6 +393,24 @@ test('every reviewer thread needs another author; author threads and bot thanks 
     [[comment('coderabbitai'), comment('owner'), comment('coderabbitai', 'P1 new issue')], 'FAIL'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict);
 });
+// Real bodies from wcpos/monorepo#4196 (discussion_r4952773043) and #4184. CodeRabbit's
+// acknowledgements quote old learnings ("... zero in minor units ...") in a fenced block.
+const fixture = name => readFileSync(new URL(`./fixtures/${name}.md`, import.meta.url), 'utf8');
+test('a bot acknowledgement whose only severity word is in its quoted learnings is not a finding', () => {
+  const by = login => body => ({ author: { login, __typename: login === 'owner' ? 'User' : 'Bot' }, body, createdAt: pass.submittedAt });
+  const [rabbit, codex, human] = [by('coderabbitai[bot]'), by('chatgpt-codex-connector[bot]'), by('owner')];
+  const finding = rabbit(fixture('coderabbit-finding'));
+  for (const [comments, verdict] of [
+    [[finding], 'FAIL'], // a first comment is unaffected
+    [[finding, human('A typed zero is no change.'), rabbit(fixture('coderabbit-withdrawal-learnings-added'))], 'PASS'],
+    [[finding, human('A typed zero is no change.'), rabbit(fixture('coderabbit-withdrawal-learnings-added')),
+      human('Thanks.'), rabbit(fixture('coderabbit-ack-learnings-used'))], 'PASS'],
+    // A real follow-up finding by the bot, its severity badge in its own prose, still counts.
+    [[finding, human('Fixed.'), rabbit(fixture('coderabbit-ack-learnings-used')), rabbit(fixture('coderabbit-finding'))], 'FAIL'],
+    [[codex(fixture('codex-finding')), human('Fixed.')], 'PASS'],
+    [[codex(fixture('codex-finding')), human('Fixed.'), codex(fixture('codex-finding'))], 'FAIL'],
+  ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict);
+});
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {
   test(`${__typename} invalidates earlier reviews, requests, receipts and completed/running states`, () => {
     const changed = { ...ready, timeline: [{ __typename, createdAt: '2026-10-17T13:00:00Z' }] };

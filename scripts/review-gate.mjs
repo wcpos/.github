@@ -59,7 +59,11 @@ export function evaluate(pr) {
       // The finding is the bot's first comment or its last comment that still carries a
       // severity marker; a bot acknowledgement after a human reply ("@you Thanks for the
       // fix", "You are correct") is not a new finding and must not re-open the question.
-      const findings = cs.map((c, i) => (login(c) === author && (i === 0 || (bot(cs[0]) && severity.test(c.body || ''))) ? i : -1)).filter(i => i >= 0);
+      // A follow-up's fenced code blocks are quoted material, not the bot's verdict: CodeRabbit
+      // acknowledgements quote old learnings in fences, and "zero in minor units" there kept
+      // monorepo#4196's resolved, withdrawn thread blocked after every reply (2026-12-16).
+      const prose = body => (body || '').replace(/```[\s\S]*?```/g, '');
+      const findings = cs.map((c, i) => (login(c) === author && (i === 0 || (bot(cs[0]) && severity.test(prose(c.body)))) ? i : -1)).filter(i => i >= 0);
       const lastFinding = findings.length ? findings[findings.length - 1] : 0;
       if (!cs.slice(lastFinding + 1).some(c => bot(cs[0]) ? human(c) : login(c) && login(c) !== author))
         reasons.push(`unanswered ${bot(cs[0]) ? 'bot ' : ''}thread: ${link}`);
