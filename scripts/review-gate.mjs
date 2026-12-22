@@ -8,6 +8,25 @@ const bot = c => c.author?.__typename === 'Bot' || /\[bot\]$/.test(c.author?.log
 const human = c => !!c.author && !bot(c);
 const stamp = c => Date.parse(c.submittedAt || c.createdAt);
 const severity = /\bP[0-3]\b|\b(critical|major|minor|blocker|severity)\b|outside diff range|potential issue/i;
+// The body without its fenced code blocks, parsed by line as CommonMark does: a fence closes only on
+// a line of the opening's character, at least as long, followed by whitespace alone. A fence that
+// never closes ends the stripping: it and everything after it are kept, so a malformed body can
+// block the gate but a stray backtick run can never hide the text after it.
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+export function prose(body) {
+  const lines = (body || '').split('\n'), kept = [];
+  for (let i = 0; i < lines.length; i++) {
+    const open = FENCE.exec(lines[i]);
+    if (open && !(open[1][0] === '`' && lines[i].slice(open[0].length).includes('`'))) {
+      const close = new RegExp(`^ {0,3}${open[1][0]}{${open[1].length},}\\s*$`);
+      const end = lines.findIndex((line, j) => j > i && close.test(line));
+      if (end < 0) return [...kept, ...lines.slice(i)].join('\n');
+      i = end; continue;
+    }
+    kept.push(lines[i]);
+  }
+  return kept.join('\n');
+}
 
 // Automation PRs whose shape the consuming repo's Merge Gate already validates get no Codex
 // requirement: Codex refuses bot-authored `@codex review`, and nobody is asked to post one on a
@@ -59,7 +78,10 @@ export function evaluate(pr) {
       // The finding is the bot's first comment or its last comment that still carries a
       // severity marker; a bot acknowledgement after a human reply ("@you Thanks for the
       // fix", "You are correct") is not a new finding and must not re-open the question.
-      const findings = cs.map((c, i) => (login(c) === author && (i === 0 || (bot(cs[0]) && severity.test(c.body || ''))) ? i : -1)).filter(i => i >= 0);
+      // A follow-up's fenced code blocks are quoted material, not the bot's verdict: CodeRabbit
+      // acknowledgements quote old learnings in fences, and "zero in minor units" there kept
+      // monorepo#4196's resolved, withdrawn thread blocked after every reply (2026-12-16).
+      const findings = cs.map((c, i) => (login(c) === author && (i === 0 || (bot(cs[0]) && severity.test(prose(c.body)))) ? i : -1)).filter(i => i >= 0);
       const lastFinding = findings.length ? findings[findings.length - 1] : 0;
       if (!cs.slice(lastFinding + 1).some(c => bot(cs[0]) ? human(c) : login(c) && login(c) !== author))
         reasons.push(`unanswered ${bot(cs[0]) ? 'bot ' : ''}thread: ${link}`);

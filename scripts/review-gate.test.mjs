@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { test } from 'node:test';
-import { evaluate } from './review-gate.mjs';
+import { evaluate, prose } from './review-gate.mjs';
 
 const head = 'a'.repeat(40);
 const pr = {
@@ -392,6 +392,36 @@ test('every reviewer thread needs another author; author threads and bot thanks 
     [[comment('coderabbitai'), comment('owner'), comment('coderabbitai', 'Thanks')], 'PASS'],
     [[comment('coderabbitai'), comment('owner'), comment('coderabbitai', 'P1 new issue')], 'FAIL'],
   ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict);
+});
+// Real bodies from wcpos/monorepo#4196 (discussion_r4952773043) and #4184. CodeRabbit's
+// acknowledgements quote old learnings ("... zero in minor units ...") in a fenced block.
+const fixture = name => readFileSync(new URL(`./fixtures/${name}.md`, import.meta.url), 'utf8');
+test('a bot acknowledgement whose only severity word is in its quoted learnings is not a finding', () => {
+  const by = login => body => ({ author: { login, __typename: login === 'owner' ? 'User' : 'Bot' }, body, createdAt: pass.submittedAt });
+  const [rabbit, codex, human] = [by('coderabbitai[bot]'), by('chatgpt-codex-connector[bot]'), by('owner')];
+  const finding = rabbit(fixture('coderabbit-finding'));
+  for (const [comments, verdict] of [
+    [[finding], 'FAIL'], // a first comment is unaffected
+    [[finding, human('A typed zero is no change.'), rabbit(fixture('coderabbit-withdrawal-learnings-added'))], 'PASS'],
+    [[finding, human('A typed zero is no change.'), rabbit(fixture('coderabbit-withdrawal-learnings-added')),
+      human('Thanks.'), rabbit(fixture('coderabbit-ack-learnings-used'))], 'PASS'],
+    // A real follow-up finding by the bot, its severity badge in its own prose, still counts.
+    [[finding, human('Fixed.'), rabbit(fixture('coderabbit-ack-learnings-used')), rabbit(fixture('coderabbit-finding'))], 'FAIL'],
+    [[codex(fixture('codex-finding')), human('Fixed.')], 'PASS'],
+    [[codex(fixture('codex-finding')), human('Fixed.'), codex(fixture('codex-finding'))], 'FAIL'],
+    // A backtick run inside a code line neither opens nor closes a fence (wcpos/.github#31 review).
+    [[finding, human('Fixed.'), rabbit("```sh\nprintf '```'\n```\nP1 new issue\n```diff\n+fix\n```")], 'FAIL'],
+  ]) assert.equal(evaluate({ ...ready, threads: [{ isResolved: true, comments }] }).verdict, verdict);
+});
+test('fences close only on a matching line; an unclosed fence is kept', () => {
+  assert.equal(prose('a\n```\nminor\n```\nb'), 'a\nb');
+  assert.equal(prose('a\n~~~~\n```\nminor\n~~~~\nb'), 'a\nb');
+  assert.equal(prose('a\n````\nminor\n```\nP1'), 'a\n````\nminor\n```\nP1');
+  // An unclosed opener keeps the rest of the body, closed blocks after it included (wcpos/.github#31 review).
+  assert.equal(prose('a\n````\n```\nP1 new issue\n```'), 'a\n````\n```\nP1 new issue\n```');
+  assert.equal(prose('```\nminor\n```\nb\n~~~\nP1'), 'b\n~~~\nP1');
+  assert.equal(prose('a\n```\nminor ```\nP1'), 'a\n```\nminor ```\nP1');
+  assert.equal(prose('a\r\n```\r\nminor\r\n```\r\nb'), 'a\r\nb');
 });
 for (const __typename of ['HeadRefForcePushedEvent', 'BaseRefChangedEvent']) {
   test(`${__typename} invalidates earlier reviews, requests, receipts and completed/running states`, () => {
