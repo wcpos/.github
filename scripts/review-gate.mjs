@@ -8,6 +8,22 @@ const bot = c => c.author?.__typename === 'Bot' || /\[bot\]$/.test(c.author?.log
 const human = c => !!c.author && !bot(c);
 const stamp = c => Date.parse(c.submittedAt || c.createdAt);
 const severity = /\bP[0-3]\b|\b(critical|major|minor|blocker|severity)\b|outside diff range|potential issue/i;
+// A bot that concedes inside the thread repeats the severity word ("Confirmed the P1 is resolved",
+// "I shouldn't have framed it as a blocker"; monorepo 2026-11-07 and 2026-11-24) and read as a new
+// finding, so the author had to acknowledge the bot's own climb-down. A bot comment is a concession
+// when it carries that vocabulary and does not push back ("not yet …", "must be addressed", "still
+// stands", "…, but P1: …", "should be fixed", "will be resolved once you …"); politeness ("thanks",
+// "looks good") is not a concession, and `fixed-width` is a word, not a verdict. Accepted: a technical
+// "is resolved before …" after a human reply reads as a concession, and a concession with a contrast
+// ("fixed, but by another route") asks for one more human reply — the cheap direction.
+const concession = /\b(?:resolved|fixed|addressed)\b(?!-)|\bnot a blocker\b|\bshouldn'?t have\b|\bwithdraw|\bretract|\byou(?:'re| are) (?:right|correct)\b|\bmy mistake\b|\bstands? corrected\b|\bfalse positive\b/i;
+const pushback = /\b(?:but|however|still|must|should|would|ought to|please|once you|before (?:the )?merge|remains?|stands?\b(?! corrected)|not yet|has not|hasn'?t|is not\b(?! a blocker)|isn'?t\b(?! a blocker)|was not\b(?! a blocker)|wasn'?t\b(?! a blocker)|are not|aren'?t|were not|weren'?t|do(?:es)? not|don'?t|doesn'?t|needs? to be|never\s+(?:been\s+)?(?:fixed|resolved|addressed)|un(?:resolved|fixed|addressed))\b|\bnot\b(?! a blocker)(?:\s+\S+){0,2}\s+(?:fixed|resolved|addressed)\b|\*\*not\*\*/i;
+// A comment concedes when every sentence that carries a severity marker concedes ("The P1 is
+// resolved. P2: passing null crashes the handler." is a finding) and no sentence anywhere pushes back
+// ("The P1 is fixed for authenticated requests. However, anonymous requests still crash." is a finding).
+const marked = body => body.split(/\n+|(?<=[.!?])\s+/).filter(x => severity.test(x));
+const concedes = body => marked(body).length > 0 && marked(body).every(x => concession.test(x)) && !pushback.test(body);
+
 // The body without its fenced code blocks, parsed by line as CommonMark does: a fence closes only on
 // a line of the opening's character, at least as long, followed by whitespace alone. A fence that
 // never closes ends the stripping: it and everything after it are kept, so a malformed body can
@@ -81,7 +97,8 @@ export function evaluate(pr) {
       // A follow-up's fenced code blocks are quoted material, not the bot's verdict: CodeRabbit
       // acknowledgements quote old learnings in fences, and "zero in minor units" there kept
       // monorepo#4196's resolved, withdrawn thread blocked after every reply (2026-12-16).
-      const findings = cs.map((c, i) => (login(c) === author && (i === 0 || (bot(cs[0]) && severity.test(prose(c.body)))) ? i : -1)).filter(i => i >= 0);
+      // A concession is judged on the same prose: a quoted push-back inside a fence is not the bot's verdict either.
+      const findings = cs.map((c, i) => (login(c) === author && (i === 0 || (bot(cs[0]) && severity.test(prose(c.body)) && !concedes(prose(c.body)))) ? i : -1)).filter(i => i >= 0);
       const lastFinding = findings.length ? findings[findings.length - 1] : 0;
       if (!cs.slice(lastFinding + 1).some(c => bot(cs[0]) ? human(c) : login(c) && login(c) !== author))
         reasons.push(`unanswered ${bot(cs[0]) ? 'bot ' : ''}thread: ${link}`);
